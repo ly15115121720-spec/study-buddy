@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="坐一会儿">
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪑</text></svg>">
+<title>坐一会儿</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --sub: #8b949e;
+    --accent: #58a6ff;
+    --warn: #d2991d;
+    --good: #3fb950;
+    --bad: #f85149;
+    --pink: #f778ba;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+    overflow: hidden;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 520px;
+    padding: 24px;
+  }
+
+  /* ── 计时区 ── */
+  .timer-section {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .timer {
+    font-size: 96px;
+    font-weight: 200;
+    font-variant-numeric: tabular-nums;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    letter-spacing: 4px;
+    color: #e6edf3;
+    text-shadow: 0 0 60px rgba(88,166,255,0.15);
+  }
+
+  .timer.blink { animation: pulse 0.6s ease-in-out; }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .session-label {
+    font-size: 13px;
+    color: var(--sub);
+    margin-top: 4px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ── 按钮 ── */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 20px;
+  }
+
+  button {
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  button:hover {
+    background: #1c2333;
+    border-color: #58a6ff55;
+  }
+  button:active { transform: scale(0.97); }
+
+  .btn-start {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+    min-width: 90px;
+  }
+  .btn-start:hover { background: #4794e0; }
+
+  .btn-warmup {
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--sub);
+    font-size: 13px;
+    min-width: 110px;
+  }
+  .btn-warmup:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #58a6ff08;
+  }
+  .btn-pause { min-width: 80px; }
+  .btn-reset { min-width: 70px; }
+
+  /* ── 状态标签 ── */
+  .status-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-top: 10px;
+  }
+  .status-studying { background: #3fb95022; color: var(--good); border: 1px solid #3fb95044; }
+  .status-paused  { background: #d2991d22; color: var(--warn); border: 1px solid #d2991d44; }
+  .status-idle    { background: #8b949e22; color: var(--sub); border: 1px solid #8b949e33; }
+
+  /* ── 设置条 ── */
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .settings-row input {
+    width: 50px;
+    text-align: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .settings-row select {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+
+  /* ── 弹窗 overlay ── */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .popup {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 26px 20px;
+    width: 90%;
+    max-width: 420px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+  }
+  .popup .emoji {
+    font-size: 40px;
+    margin-bottom: 10px;
+    display: block;
+  }
+  .popup .msg {
+    font-size: 16px;
+    line-height: 1.6;
+    margin-bottom: 16px;
+    color: #e6edf3;
+  }
+  .popup .msg .highlight { color: var(--accent); font-weight: 600; }
+
+  .popup textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 60px;
+    margin-bottom: 14px;
+  }
+  .popup textarea::placeholder { color: #484f58; }
+
+  .popup .popup-btns {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .popup .popup-btns button { min-width: 70px; }
+
+  .btn-skip {
+    color: var(--sub) !important;
+    font-size: 13px !important;
+    padding: 8px 14px !important;
+  }
+
+  /* ── 日志面板 ── */
+  .log-panel {
+    margin-top: 28px;
+  }
+  .log-panel h3 {
+    font-size: 13px;
+    color: var(--sub);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .log-panel h3 span { font-weight: 400; font-size: 12px; }
+
+  .log-list {
+    max-height: 200px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #30363d transparent;
+  }
+  .log-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid #30363d33;
+    font-size: 13px;
+    gap: 12px;
+  }
+  .log-entry .log-time { color: var(--sub); white-space: nowrap; min-width: 44px; }
+  .log-entry .log-dur  { color: var(--accent); white-space: nowrap; min-width: 40px; text-align: right; }
+  .log-entry .log-note { flex: 1; color: #b1bac4; line-height: 1.4; }
+  .log-empty { color: var(--sub); font-size: 13px; font-style: italic; padding: 12px 0; }
+
+  /* ── 今日统计 ── */
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .stats-bar .stat {
+    text-align: center;
+  }
+  .stats-bar .stat .val {
+    font-size: 24px;
+    font-weight: 600;
+    color: #e6edf3;
+    display: block;
+  }
+
+  /* ── 通知小圆点 ── */
+  .dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+  }
+  .dot.live { background: var(--good); animation: dotPulse 1.2s infinite; }
+  @keyframes dotPulse {
+    0%,100% { box-shadow: 0 0 0 0 #3fb95088; }
+    50% { box-shadow: 0 0 0 8px transparent; }
+  }
+
+  .hidden { display: none !important; }
+
+  /* ── Tab 切换 ── */
+  .tab-row {
+    display: flex;
+    gap: 0;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    padding: 6px 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--sub);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .tab-btn:first-child { border-radius: 6px 0 0 6px; }
+  .tab-btn:last-child  { border-radius: 0 6px 6px 0; }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* ── 历史面板 ── */
+  .history-panel {
+    margin-top: 10px;
+  }
+  .history-panel .day-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .history-panel .day-card:hover { border-color: #58a6ff55; }
+  .history-panel .day-card.day-red  { border-left: 3px solid var(--bad); }
+  .history-panel .day-card.day-ok   { border-left: 3px solid #26a641; }
+  .history-panel .day-card.day-good { border-left: 3px solid #39d353; }
+  .history-panel .day-card .day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .history-panel .day-card .day-date {
+    font-size: 14px;
+    font-weight: 600;
+    color: #e6edf3;
+  }
+  .history-panel .day-card .day-summary {
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .history-panel .day-card .day-detail {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .history-panel .day-card.open .day-detail { display: block; }
+  .history-panel .day-detail .log-entry {
+    display: flex;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 13px;
+    align-items: flex-start;
+  }
+  .history-panel .day-detail .log-time { color: var(--sub); white-space: nowrap; min-width: 40px; }
+  .history-panel .day-detail .log-note { color: #b1bac4; line-height: 1.4; }
+  .history-empty {
+    text-align: center;
+    color: var(--sub);
+    font-size: 13px;
+    padding: 30px 0;
+    line-height: 1.8;
+  }
+  .history-panel .month-label {
+    font-size: 11px;
+    color: var(--sub);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 8px 0 4px;
+    margin-top: 4px;
+  }
+  .history-panel .total-badge {
+    float: right;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* ── 总览卡片 ── */
+  .overview-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .overview-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .overview-card .big-num {
+    font-size: 28px;
+    font-weight: 600;
+    color: #e6edf3;
+    display: block;
+  }
+  .overview-card .big-label {
+    font-size: 11px;
+    color: var(--sub);
+    margin-top: 2px;
+    letter-spacing: 1px;
+  }
+
+  /* ── 时间分布图 ── */
+  .time-dist {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .time-dist h4 {
+    font-size: 11px;
+    color: var(--sub);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-weight: 400;
+  }
+  .time-dist .bars {
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    height: 72px;
+  }
+  .time-dist .bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .time-dist .bar-fill {
+    width: 100%;
+    max-width: 28px;
+    border-radius: 3px 3px 0 0;
+    background: #1f3d5c;
+    transition: height 0.4s ease;
+    min-height: 2px;
+  }
+  .time-dist .bar-fill.has-data { background: var(--accent); }
+  .time-dist .bar-fill.peak { background: #79c0ff; }
+  .time-dist .bar-label {
+    font-size: 9px;
+    color: var(--sub);
+    margin-top: 4px;
+  }
+
+  /* ── 日历热力图 ── */
+  .cal-heatmap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .cal-heatmap h4 {
+    font-size: 11px;
+    color: var(--sub);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-weight: 400;
+  }
+  .cal-grid {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .cal-grid::-webkit-scrollbar { display: none; }
+  .cal-week {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .cal-cell {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: #161b22;
+    border: 1px solid #30363d33;
+  }
+  .cal-cell.l1 { background: #0e4429; border-color: #0e4429; }
+  .cal-cell.l2 { background: #006d32; border-color: #006d32; }
+  .cal-cell.l3 { background: #26a641; border-color: #26a641; }
+  .cal-cell.l4 { background: #39d353; border-color: #39d353; }
+  .cal-legend {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--sub);
+  }
+  .cal-legend .cal-cell { width: 10px; height: 10px; }
+  .cal-month-labels {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    color: var(--sub);
+  }
+  .cal-month-labels span {
+    flex: 1;
+    text-align: center;
+  }
+
+  /* ── 今日时间轴 ── */
+  .timeline {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .timeline h4 {
+    font-size: 11px;
+    color: var(--sub);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-weight: 400;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .timeline h4 .live-indicator {
+    font-size: 10px;
+    color: var(--good);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .tl-track {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .tl-hour {
+    width: calc((100% - 69px) / 24);
+    min-width: 10px;
+    height: 28px;
+    border-radius: 4px;
+    background: #1a1e25;
+    position: relative;
+    transition: background 0.3s;
+  }
+  .tl-hour.learned { background: #0e4429; }
+  .tl-hour.learned-more { background: #006d32; }
+  .tl-hour.learned-most { background: #26a641; }
+  .tl-hour.learning-now { background: #39d353; animation: tlPulse 1.5s infinite; }
+  @keyframes tlPulse {
+    0%,100% { box-shadow: 0 0 0 0 #39d35344; }
+    50% { box-shadow: 0 0 4px 4px transparent; }
+  }
+  .tl-labels {
+    display: flex;
+    gap: 3px;
+    margin-top: 4px;
+  }
+  .tl-label {
+    width: calc((100% - 69px) / 24);
+    min-width: 10px;
+    font-size: 8px;
+    color: var(--sub);
+    text-align: center;
+  }
+  .tl-legend {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 10px;
+    color: var(--sub);
+    margin-top: 8px;
+  }
+  .tl-legend .tl-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    margin-right: 3px;
+    vertical-align: middle;
+  }
+  .tl-dot.gray { background: #1a1e25; }
+  .tl-dot.lgreen { background: #0e4429; }
+  .tl-dot.mgreen { background: #006d32; }
+  .tl-dot.dgreen { background: #26a641; }
+  .tl-dot.pulse { background: #39d353; }
+
+  /* ── 响应式：手机适配 ── */
+  @media (max-width: 480px) {
+    .container { padding: 12px; }
+    .timer { font-size: 56px; letter-spacing: 2px; }
+    .btn-row { gap: 6px; flex-wrap: wrap; }
+    button { padding: 10px 16px; font-size: 14px; min-width: auto !important; }
+    .btn-warmup { font-size: 12px; padding: 10px 12px; }
+    .stats-bar { gap: 10px; }
+    .stats-bar .stat .val { font-size: 18px; }
+    .popup { padding: 20px 16px 16px; width: 94%; }
+    .popup .msg { font-size: 14px; }
+    .overview-cards { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .overview-card { padding: 10px 12px; }
+    .overview-card .big-num { font-size: 22px; }
+    .tl-hour { height: 22px; min-width: 6px; }
+    .tl-label { font-size: 7px; min-width: 6px; }
+    .cal-cell { width: 9px; height: 9px; }
+    .time-dist .bars { height: 48px; }
+    .time-dist .bar-fill { max-width: 20px; }
+    .settings-row { font-size: 11px; gap: 4px; }
+    .settings-row input { width: 38px; font-size: 11px; padding: 3px 4px; }
+    .log-list { max-height: 150px; }
+    .tab-btn { padding: 5px 14px; font-size: 12px; }
+    .tl-track, .tl-labels { gap: 1px; }
+  }
+  @media (max-width: 360px) {
+    .timer { font-size: 44px; }
+    .stats-bar { gap: 6px; font-size: 11px; }
+    .stats-bar .stat .val { font-size: 16px; }
+    .tl-hour { height: 18px; }
+    .cal-cell { width: 7px; height: 7px; }
+    .cal-grid { gap: 2px; }
+    .cal-week { gap: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 统计 -->
+  <div class="stats-bar">
+    <div class="stat"><span class="val" id="statSessions">0</span>今日 session</div>
+    <div class="stat"><span class="val" id="statTotal">0min</span>今日累计</div>
+    <div class="stat"><span class="val" id="statStreak">0</span>连续天数</div>
+  </div>
+
+  <!-- Tab 切换 -->
+  <div class="tab-row">
+    <button class="tab-btn active" id="tabToday" onclick="switchTab('today')">今日</button>
+    <button class="tab-btn" id="tabHistory" onclick="switchTab('history')">历史</button>
+  </div>
+
+  <!-- 计时器 -->
+  <div class="timer-section" id="timerSection">
+    <div class="timer" id="timer">00:00:00</div>
+    <div class="session-label" id="sessionLabel">准备开始</div>
+    <div id="statusBadge"></div>
+  </div>
+
+  <!-- 按钮 -->
+  <div class="btn-row">
+    <button class="btn-start" id="btnStart" onclick="toggleTimer()">▶ 开始</button>
+    <button class="btn-warmup" id="btnWarmup" onclick="startWarmup()">🪑 先坐 5 分钟</button>
+    <button class="btn-pause hidden" id="btnPause" onclick="toggleTimer()">⏸ 暂停</button>
+    <button class="btn-reset" onclick="resetTimer()">↺ 重置</button>
+  </div>
+
+  <!-- 设置 -->
+  <div class="settings-row">
+    每 <input type="number" id="intervalMin" value="30" min="5" max="120"> 分钟提醒一次
+    &nbsp;·&nbsp; 知性姐姐模式
+  </div>
+
+  <!-- 今日时间轴 -->
+  <div class="timeline" id="timelinePanel">
+    <h4>🕐 今天的时间 <span class="live-indicator" id="tlLive"></span></h4>
+    <div class="tl-track" id="tlTrack"></div>
+    <div class="tl-labels" id="tlLabels"></div>
+    <div class="tl-legend">
+      <span><span class="tl-dot gray"></span> 没学</span>
+      <span><span class="tl-dot lgreen"></span> 一点</span>
+      <span><span class="tl-dot mgreen"></span> 不少</span>
+      <span><span class="tl-dot dgreen"></span> 很多</span>
+      <span><span class="tl-dot pulse"></span> 正在学</span>
+    </div>
+  </div>
+
+  <!-- 学习日志（今日） -->
+  <div class="log-panel" id="todayPanel">
+    <h3>📋 今日记录 <span id="logCount">0 条</span></h3>
+    <div class="log-list" id="logList">
+      <div class="log-empty">今天还没开始。点开始，然后等弹窗来找你。</div>
+    </div>
+  </div>
+
+  <!-- 历史面板（默认隐藏） -->
+  <div class="history-panel hidden" id="historyPanel">
+    <!-- 总览卡片 -->
+    <div class="overview-cards" id="overviewCards"></div>
+
+    <!-- 时间分布 -->
+    <div class="time-dist">
+      <h4>⏰ 一天中什么时候在学</h4>
+      <div class="bars" id="timeDistBars"></div>
+    </div>
+
+    <!-- 日历热力图 -->
+    <div class="cal-heatmap">
+      <h4>📅 每天都有投入吗</h4>
+      <div class="cal-month-labels" id="calMonthLabels"></div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        少 <span class="cal-cell"></span> <span class="cal-cell l1"></span> <span class="cal-cell l2"></span> <span class="cal-cell l3"></span> <span class="cal-cell l4"></span> 多
+      </div>
+    </div>
+
+    <!-- 每日详细记录 -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px;">
+      <h3 style="font-size:13px;color:var(--sub);letter-spacing:2px;text-transform:uppercase;margin:0;">
+        📋 每日记录 <span id="historyTotal" style="font-weight:400;font-size:12px;"></span>
+      </h3>
+      <div style="display:flex;gap:6px;">
+        <button onclick="exportData()" style="font-size:11px;padding:4px 10px;border-radius:6px;" title="导出备份">📤 导出</button>
+        <button onclick="document.getElementById('importFile').click()" style="font-size:11px;padding:4px 10px;border-radius:6px;" title="导入备份">📥 导入</button>
+        <input type="file" id="importFile" accept=".json" onchange="importData(event)" style="display:none;">
+      </div>
+    </div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- 弹窗 overlay，默认隐藏 -->
+<div class="overlay hidden" id="overlay">
+  <div class="popup">
+    <span class="emoji" id="popEmoji">🤨</span>
+    <div class="msg" id="popMsg"></div>
+    <textarea id="popNote" placeholder="写一下刚才学了什么、状态怎么样..."></textarea>
+    <div class="popup-btns">
+      <button class="btn-skip" onclick="dismissPopup(true)">跳过</button>
+      <button class="btn-start" onclick="dismissPopup(false)">记好了 ✓</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── 状态 ──
+let timerSec = 0;
+let timerInterval = null;
+let isRunning = false;
+let isWarmup = false;       // warmup 模式标记
+let popupTimeout = null;
+let countdownTimeout = null;
+let remindIntervalMin = 30;
+let logs = [];              // {time, durationMin, note}
+let sessionStart = null;
+let milestonesHit = {};     // 记录已达成的里程碑，避免重复弹
+let consecutiveDays = 0;
+
+// ── DOM ──
+const $timer = document.getElementById('timer');
+const $sessionLabel = document.getElementById('sessionLabel');
+const $statusBadge = document.getElementById('statusBadge');
+const $btnStart = document.getElementById('btnStart');
+const $btnWarmup = document.getElementById('btnWarmup');
+const $btnPause = document.getElementById('btnPause');
+const $btnRow = document.querySelector('.btn-row');
+const $overlay = document.getElementById('overlay');
+const $popEmoji = document.getElementById('popEmoji');
+const $popMsg = document.getElementById('popMsg');
+const $popNote = document.getElementById('popNote');
+const $logList = document.getElementById('logList');
+const $logCount = document.getElementById('logCount');
+const $statSessions = document.getElementById('statSessions');
+const $statTotal = document.getElementById('statTotal');
+const $statStreak = document.getElementById('statStreak');
+const $intervalInput = document.getElementById('intervalMin');
+const $popupBtns = document.querySelector('.popup-btns');
+
+// ── 初始化 ──
+function init() {
+  loadFromStorage();
+  updateDisplay();
+  updateStats();
+  renderTimeline();
+  $intervalInput.value = remindIntervalMin;
+}
+init();
+
+// ── 计时器 ──
+function toggleTimer() {
+  if (isRunning) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  if (!sessionStart) sessionStart = new Date();
+  isRunning = true;
+  isWarmup = false;
+  milestonesHit = {};
+  timerInterval = setInterval(() => {
+    timerSec++;
+    updateDisplay();
+    checkMilestones();
+    if (timerSec % 60 === 0) renderTimeline();
+  }, 1000);
+
+  $btnStart.classList.add('hidden');
+  $btnWarmup.classList.add('hidden');
+  $btnPause.classList.remove('hidden');
+  $sessionLabel.textContent = '学习中...';
+  $statusBadge.innerHTML = '<span class="status-badge status-studying"><span class="dot live"></span> LIVE</span>';
+
+  // 安排下次查岗弹窗
+  remindIntervalMin = parseInt($intervalInput.value) || 30;
+  schedulePopup();
+}
+
+function pauseTimer() {
+  isRunning = false;
+  clearInterval(timerInterval);
+  clearTimeout(popupTimeout);
+  clearTimeout(countdownTimeout);
+
+  $btnPause.classList.add('hidden');
+  $btnStart.classList.remove('hidden');
+  $btnStart.textContent = '▶ 继续';
+  if (!isWarmup) $btnWarmup.classList.remove('hidden');
+  $sessionLabel.textContent = '已暂停';
+  $statusBadge.innerHTML = '<span class="status-badge status-paused">⏸ 暂停中</span>';
+}
+
+function resetTimer() {
+  if (isRunning) {
+    pauseTimer();
+  }
+  if (timerSec > 0 && confirm('确定要重置计时器吗？当前 session 的时长不会被记录。')) {
+    timerSec = 0;
+    sessionStart = null;
+    isWarmup = false;
+    milestonesHit = {};
+    $btnStart.textContent = '▶ 开始';
+    $btnWarmup.classList.remove('hidden');
+    $sessionLabel.textContent = '准备开始';
+    $statusBadge.innerHTML = '<span class="status-badge status-idle">○ 待机</span>';
+    clearTimeout(popupTimeout);
+    clearTimeout(countdownTimeout);
+    updateDisplay();
+    renderTimeline();
+  }
+}
+
+function updateDisplay() {
+  const h = Math.floor(timerSec / 3600);
+  const m = Math.floor((timerSec % 3600) / 60);
+  const s = timerSec % 60;
+  $timer.textContent =
+    String(h).padStart(2,'0') + ':' +
+    String(m).padStart(2,'0') + ':' +
+    String(s).padStart(2,'0');
+}
+
+// ── Warmup：零门槛启动 ──
+function startWarmup() {
+  if (isRunning) return;
+  isRunning = true;
+  isWarmup = true;
+  milestonesHit = {};
+  timerSec = 0;
+  sessionStart = new Date();
+  timerInterval = setInterval(() => {
+    timerSec++;
+    updateDisplay();
+    if (timerSec % 60 === 0) renderTimeline();
+    if (isWarmup && timerSec >= 5 * 60) {
+      clearInterval(timerInterval);
+      showWarmupPopup();
+    }
+  }, 1000);
+
+  $btnStart.classList.add('hidden');
+  $btnWarmup.classList.add('hidden');
+  $btnPause.classList.remove('hidden');
+  $sessionLabel.textContent = '先坐一会儿就好...';
+  $statusBadge.innerHTML = '<span class="status-badge status-studying"><span class="dot live"></span> 坐下来了</span>';
+}
+
+function showWarmupPopup() {
+  const msg = WARMUP_MSGS[Math.floor(Math.random() * WARMUP_MSGS.length)];
+  $popEmoji.textContent = '';
+  $popMsg.innerHTML = msg;
+  $popNote.classList.add('hidden');
+  // 两个按钮：继续  /  今天先这样
+  $popupBtns.innerHTML = `
+    <button class="btn-skip" onclick="endWarmup(false)">今天先这样</button>
+    <button class="btn-start" onclick="endWarmup(true)">再坐一会儿 →</button>
+  `;
+  $overlay.classList.remove('hidden');
+}
+
+function endWarmup(keepGoing) {
+  $overlay.classList.add('hidden');
+  $popNote.classList.remove('hidden');
+  // 恢复默认按钮
+  $popupBtns.innerHTML = `
+    <button class="btn-skip" onclick="dismissPopup(true)">跳过</button>
+    <button class="btn-start" onclick="dismissPopup(false)">记好了 ✓</button>
+  `;
+
+  if (keepGoing) {
+    // 继续 → 切到正常学习模式
+    isWarmup = false;
+    timerSec = 0;
+    milestonesHit = {};
+    timerInterval = setInterval(() => {
+      timerSec++;
+      updateDisplay();
+      checkMilestones();
+      if (timerSec % 60 === 0) renderTimeline();
+    }, 1000);
+    $sessionLabel.textContent = '进入状态了...';
+    $statusBadge.innerHTML = '<span class="status-badge status-studying"><span class="dot live"></span> LIVE</span>';
+    remindIntervalMin = parseInt($intervalInput.value) || 30;
+    schedulePopup();
+  } else {
+    // 不学了 → 关掉
+    isWarmup = false;
+    isRunning = false;
+    timerSec = 0;
+    $btnPause.classList.add('hidden');
+    $btnStart.classList.remove('hidden');
+    $btnWarmup.classList.remove('hidden');
+    $btnStart.textContent = '▶ 开始';
+    $sessionLabel.textContent = '准备开始';
+    $statusBadge.innerHTML = '<span class="status-badge status-idle">○ 待机</span>';
+    updateDisplay();
+    renderTimeline();
+  }
+}
+
+// ── 里程碑鼓励弹窗 ──
+const MILESTONE_MINUTES = [10, 30, 60, 90, 120];
+
+function checkMilestones() {
+  if (isWarmup) return;
+  const min = Math.floor(timerSec / 60);
+  for (let m of MILESTONE_MINUTES) {
+    if (min === m && !milestonesHit[m]) {
+      milestonesHit[m] = true;
+      // 如果此刻没在查岗弹窗中，直接弹
+      if (!$overlay.classList.contains('hidden')) return;
+      showMilestonePopup(m);
+      return;
+    }
+  }
+}
+
+function showMilestonePopup(min) {
+  const pool = MILESTONE_MSGS[min];
+  if (!pool) return;
+  const msg = pool[Math.floor(Math.random() * pool.length)];
+
+  $popEmoji.textContent = '';
+  $popMsg.innerHTML = msg;
+  $popNote.classList.add('hidden');
+  $popupBtns.innerHTML = `
+    <button class="btn-start" onclick="dismissMilestone()">知道了 💛</button>
+  `;
+  $overlay.classList.remove('hidden');
+
+  // 暂停计时器，防止和查岗弹窗撞车
+  clearInterval(timerInterval);
+}
+
+function dismissMilestone() {
+  $overlay.classList.add('hidden');
+  $popNote.classList.remove('hidden');
+  // 恢复默认按钮
+  $popupBtns.innerHTML = `
+    <button class="btn-skip" onclick="dismissPopup(true)">跳过</button>
+    <button class="btn-start" onclick="dismissPopup(false)">记好了 ✓</button>
+  `;
+  // 恢复计时和查岗弹窗
+  if (isRunning && !isWarmup) {
+    timerInterval = setInterval(() => {
+      timerSec++;
+      updateDisplay();
+      checkMilestones();
+      if (timerSec % 60 === 0) renderTimeline();
+    }, 1000);
+    schedulePopup();
+  }
+  renderTimeline();
+}
+
+// ── 弹窗逻辑 ──
+// ── 知性姐姐 · 弹窗文案 ──
+// 设计原则：正面、温柔、像真人在身边说话。不查岗、不质问、不冷漠。
+// 每句节奏/长度/角度都不一样，不做模板填词。
+
+const MSGS_POOL = [
+  // —— 轻声问问：关心进度但不施压
+  '{min}分钟了。刚才在想什么、学什么，跟我聊聊吧。',
+  '{min}分钟了呢。这一段感觉怎么样？好的坏的都想听。',
+  '过了{min}分钟了。手上有在做什么吗？跟我说说。',
+  '{min}分钟过去了。累不累？刚才那段有收获吗？',
+  '已经{min}分钟了。你还挺能坐得住的嘛。刚才在学什么呢？',
+  '{min}分钟啦。中间有没有走神？没有的话那真的很棒，有的话也正常，说说刚才。',
+
+  // —— 关心语气：不腻，点到为止
+  '{min}分钟了。眼睛还好吗？起来喝口水，顺便告诉我刚才学了什么。',
+  '一晃{min}分钟了。这间隔你觉得过得快还是慢？',
+  '{min}分钟啦。不管进度怎么样，你坐住了这件事本身就很好了。刚才学了什么？',
+  '{min}分钟了。累的话就实话实说，不累的话我替你高兴。',
+  '过了{min}分钟。你感觉怎么样？专心的话是什么感觉，走神了的话也没关系。',
+  '时间走了{min}分钟。你跟着走了多远？不急，慢慢说。',
+
+  // —— 轻巧切入：不问"汇报进度"
+  '这{min}分钟里，有没有觉得"诶，原来是这样"的瞬间？',
+  '{min}分钟了。如果有哪个点让你觉得有意思，讲给我听听。',
+  '花了{min}分钟在这段内容上。是深挖了一个点，还是扫了一遍？我只是好奇。',
+  '{min}分钟过去了。刚才那段是沉浸的，还是需要一点耐心才啃下来的？',
+  '来吧，这{min}分钟。想到什么说什么，不用组织语言。',
+  '过了{min}分钟。有在认真对待自己的时间，这一点你已经做得很好了。刚才在学什么？',
+
+  // —— 深夜独处感：安静陪伴
+  '{min}分钟了。外面的事都跟你没关系，你和你的书安安静静地待着。刚才学什么了？',
+  '这{min}分钟，只有你和桌上那盏灯。很安静对吧。还在继续吗？',
+  '夜里{min}分钟过得比白天快。你还在，灯还亮着。跟我说说刚才吧。',
+  '{min}分钟过去了。不管别人在做什么，此刻你在往前走，这就够了。刚才在学什么？',
+  '{min}分钟。我还在呢。你学到哪里了？',
+];
+
+// ── 查岗后 followup：给一句轻的回应就走，不废话
+const FOLLOWUP_POOL = [
+  '嗯，挺好的。继续吧。',
+  '知道了。你做得不错。',
+  '收到。下面继续保持。',
+  '好，那接着来。我过{remainMin}分钟再来看你。',
+  '不错，真的很不错。继续。',
+  '嗯。你比你以为的能坐得住。',
+  '收到。慢慢来，我一直在。',
+  '好。累了就喝水，不累就继续。',
+  '知道了。今天已经挺好的了，接下来会更好。',
+  '可以。{remainMin}分钟后见。',
+  '嗯。就这样稳稳地走下去。',
+  '收到。你做得很好了。',
+  '好。专注的时候时间过得很快，继续吧。',
+  '知道了。这一段值得。继续。',
+  '行。{remainMin}分钟后再见，等你。',
+  '嗯。今天能坐在这里，已经赢了。',
+  '收到。该歇就歇，该学就学，按你自己的节奏来。',
+  '好。你会越来越好的，我看见了。',
+];
+
+// ── 里程碑鼓励弹窗（不查岗，纯夸，不用填东西）
+const MILESTONE_MSGS = {
+  10: [
+    '10分钟了。开始了，就已经比昨天多走了一步。',
+    '10分钟。你坐下来了，这就是最难的部分。后面会越来越顺的。',
+    '10分钟过去了。从不动到动，这一步永远是最重的。你迈过来了。',
+  ],
+  30: [
+    '半小时了。进入状态了吧？比刚坐下的时候沉多了，真的。',
+    '30分钟。能专注半小时不是理所当然的事——你在认真做，我看得见。',
+    '半个小时了。你做得比你以为的好，这只是开始。',
+  ],
+  60: [
+    '一小时了。认真讲，一小时不间断不是谁都能做到的。今天已经值了。',
+    '60分钟。你为自己挣来了这一个小时，谁也拿不走。',
+    '整整一小时。不管后面学多久，今天你已经认真对待过自己了。',
+  ],
+  90: [
+    '一个半小时了。到现在还没跑，你真的越来越稳了。',
+    '90分钟。回头看看，你已经走了这么远了。歇口气，然后继续。',
+    '一个半小时。我不说"加油"，因为你已经在做了。我看见了。',
+  ],
+  120: [
+    '两小时。认真算，今天是值得记住的一天。你做到了。',
+    '120分钟。从最开始那个不想动的自己，到现在——你真的变了好多。',
+    '两小时了。不是每个人都能这样对待自己的时间。你做到了，我很高兴。',
+  ],
+};
+
+// ── Warmup 结束弹窗
+const WARMUP_MSGS = [
+  '5分钟了。感觉怎么样？不想学也没关系，今天就到这，你已经比躺着多走了5分钟。想继续的话，我还在。',
+  '5分钟过去了。累吗？不累的话，要不要再坐一会儿？不想的话也没事，今天试过了，明天再来。',
+  '5分钟。不管你做没做题目，你坐下来了，这就够了。想继续就继续，不想就休息。',
+  '5分钟啦。说实话，能打开这个页面就已经赢了。还想再待一会儿吗？',
+];
+
+function schedulePopup() {
+  if (!isRunning) return;
+  remindIntervalMin = parseInt($intervalInput.value) || 30;
+  const ms = remindIntervalMin * 60 * 1000;
+
+  // 倒计时提醒（提前1分钟）
+  const warnMs = Math.max(ms - 60000, 0);
+  clearTimeout(countdownTimeout);
+  if (warnMs > 0) {
+    countdownTimeout = setTimeout(() => {
+      if (isRunning) flashTimer();
+    }, warnMs);
+  }
+
+  clearTimeout(popupTimeout);
+  popupTimeout = setTimeout(() => {
+    if (isRunning) showPopup();
+  }, ms);
+}
+
+function flashTimer() {
+  if (!isRunning) return;
+  $timer.classList.add('blink');
+  setTimeout(() => $timer.classList.remove('blink'), 600);
+}
+
+function showPopup() {
+  if (!isRunning) return;
+
+  const min = remindIntervalMin;
+
+  // 从弹窗文案池里随机抽一条（不重复上一次）
+  let idx;
+  do { idx = Math.floor(Math.random() * MSGS_POOL.length); }
+  while (MSGS_POOL.length > 1 && idx === (window._lastMsgIdx ?? -1));
+  window._lastMsgIdx = idx;
+
+  $popEmoji.textContent = '';
+  $popMsg.innerHTML = MSGS_POOL[idx].replace('{min}', min);
+  $popNote.value = '';
+  $popNote.placeholder = '写一下刚才学了什么...';
+  $overlay.classList.remove('hidden');
+  $popNote.focus();
+
+  clearInterval(timerInterval);
+}
+
+function dismissPopup(skipped) {
+  const note = $popNote.value.trim();
+  const now = new Date();
+  const elapsed = timerSec;
+
+  if (skipped && !note) {
+    // 纯跳过，不记录
+  } else if (note) {
+    const sessionMin = Math.round(elapsed / 60);
+    logs.push({
+      time: formatTime(now),
+      durationMin: sessionMin,
+      note: note
+    });
+    saveToStorage();
+    renderLogs();
+    updateStats();
+    renderTimeline();
+  }
+
+  // 弹 followup
+  let idx2;
+  do { idx2 = Math.floor(Math.random() * FOLLOWUP_POOL.length); }
+  while (FOLLOWUP_POOL.length > 1 && idx2 === (window._lastFuIdx ?? -1));
+  window._lastFuIdx = idx2;
+
+  const fu = FOLLOWUP_POOL[idx2].replace('{remainMin}', remindIntervalMin);
+  $popEmoji.textContent = '';
+  $popMsg.innerHTML = fu;
+  $popNote.classList.add('hidden');
+  setTimeout(() => {
+    $overlay.classList.add('hidden');
+    $popNote.classList.remove('hidden');
+  }, 1400);
+
+  // 恢复计时
+  if (isRunning && !isWarmup) {
+    timerInterval = setInterval(() => {
+      timerSec++;
+      updateDisplay();
+      checkMilestones();
+      if (timerSec % 60 === 0) renderTimeline();
+    }, 1000);
+    schedulePopup();
+  } else if (isWarmup) {
+    // warmup 模式恢复
+    timerInterval = setInterval(() => {
+      timerSec++;
+      updateDisplay();
+      if (timerSec % 60 === 0) renderTimeline();
+      if (isWarmup && timerSec >= 5 * 60) {
+        clearInterval(timerInterval);
+        showWarmupPopup();
+      }
+    }, 1000);
+  }
+}
+
+// ── 今日时间轴 ──
+function renderTimeline() {
+  const $track = document.getElementById('tlTrack');
+  const $labels = document.getElementById('tlLabels');
+  const $live = document.getElementById('tlLive');
+
+  // 初始化24小时桶（分钟）
+  const hourMins = new Array(24).fill(0);
+  const now = new Date();
+  const currentHour = now.getHours();
+
+  // 从今日 logs 填充
+  const todayKey = now.toISOString().slice(0,10);
+  const stored = loadAllData();
+  const today = stored[todayKey];
+  if (today && today.logs) {
+    today.logs.forEach(l => {
+      const endHour = parseInt(l.time.split(':')[0]) || 0;
+      const dur = l.durationMin || 0;
+      const startMin = endHour * 60 - dur;
+      const startHour = Math.max(0, Math.floor(startMin / 60));
+      // 把这个时间段的学习分钟数分配到各个小时
+      for (let h = startHour; h <= endHour && h < 24; h++) {
+        if (h < 0) continue;
+        const segStart = Math.max(h * 60, startMin);
+        const segEnd = Math.min((h + 1) * 60, endHour * 60);
+        const segMin = Math.max(0, segEnd - segStart);
+        hourMins[h] += Math.round(segMin);
+      }
+    });
+  }
+
+  // 如果正在学习，当前小时标记更高
+  $live.textContent = isRunning ? '● 正在学' : '';
+
+  // 渲染24个格子
+  let trackHtml = '';
+  let labelHtml = '';
+  const maxMin = Math.max(...hourMins, 1);
+  for (let h = 0; h < 24; h++) {
+    const m = hourMins[h];
+    let cls = '';
+    if (isRunning && h === currentHour && m === 0) {
+      cls = ' learned'; // 正在学但还没有记录（warmup或刚开始）
+    } else if (isRunning && h === currentHour) {
+      cls = ' learning-now';
+    } else if (m >= 40) {
+      cls = ' learned-most';
+    } else if (m >= 20) {
+      cls = ' learned-more';
+    } else if (m > 0) {
+      cls = ' learned';
+    }
+    trackHtml += `<div class="tl-hour${cls}" title="${h}:00 - ${h}:59 · ${m}min"></div>`;
+    labelHtml += `<div class="tl-label">${h}h</div>`;
+  }
+  $track.innerHTML = trackHtml;
+  $labels.innerHTML = labelHtml;
+}
+
+// ── 日志 ──
+function renderLogs() {
+  if (logs.length === 0) {
+    $logList.innerHTML = '<div class="log-empty">今天还没开始。点开始，然后等弹窗来找你。</div>';
+    $logCount.textContent = '0 条';
+    return;
+  }
+  $logList.innerHTML = logs.map(l =>
+    `<div class="log-entry">
+      <span class="log-time">${l.time}</span>
+      <span class="log-dur">${l.durationMin}min</span>
+      <span class="log-note">${escHtml(l.note)}</span>
+    </div>`
+  ).join('');
+  $logCount.textContent = logs.length + ' 条';
+}
+
+function updateStats() {
+  const todayKey = new Date().toISOString().slice(0,10);
+  let stored = loadAllData();
+  let today = stored[todayKey] || { logs: [], totalMin: 0 };
+
+  // 合并当前 session 的数据
+  let totalMin = today.totalMin;
+  for (let l of logs) totalMin += l.durationMin;
+
+  $statSessions.textContent = logs.length;
+  $statTotal.textContent = totalMin >= 60
+    ? Math.floor(totalMin/60) + 'h ' + (totalMin%60) + 'min'
+    : totalMin + 'min';
+
+  // 连续天数
+  $statStreak.textContent = calcStreak(stored);
+}
+
+function calcStreak(stored) {
+  let streak = 0;
+  let d = new Date();
+  d.setHours(0,0,0,0);
+  while (true) {
+    let key = d.toISOString().slice(0,10);
+    let data = stored[key];
+    if (data && (data.logs.length > 0 || data.totalMin > 0)) {
+      streak++;
+      d.setDate(d.getDate() - 1);
+    } else {
+      // 如果今天还没开始，允许看昨天的
+      if (streak === 0 && key === new Date().toISOString().slice(0,10)) {
+        d.setDate(d.getDate() - 1);
+        continue;
+      }
+      break;
+    }
+  }
+  return streak;
+}
+
+// ── 存储 ──
+function loadAllData() {
+  try { return JSON.parse(localStorage.getItem('studyBuddy') || '{}'); }
+  catch(e) { return {}; }
+}
+
+function saveToStorage() {
+  const todayKey = new Date().toISOString().slice(0,10);
+  let stored = loadAllData();
+  if (!stored[todayKey]) stored[todayKey] = { logs: [], totalMin: 0 };
+  stored[todayKey].logs = logs;
+  stored[todayKey].totalMin = logs.reduce((s,l) => s + l.durationMin, 0);
+  localStorage.setItem('studyBuddy', JSON.stringify(stored));
+}
+
+function loadFromStorage() {
+  const todayKey = new Date().toISOString().slice(0,10);
+  let stored = loadAllData();
+  let today = stored[todayKey];
+  if (today && today.logs) {
+    logs = today.logs;
+  }
+}
+
+// ── 工具 ──
+function formatTime(d) {
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Tab 切换 ──
+function switchTab(tab) {
+  const $tabToday   = document.getElementById('tabToday');
+  const $tabHistory = document.getElementById('tabHistory');
+  const $todayPanel = document.getElementById('todayPanel');
+  const $histPanel  = document.getElementById('historyPanel');
+  const $timerSec   = document.getElementById('timerSection');
+  const $btnRow     = document.querySelector('.btn-row');
+  const $settingsRow = document.querySelector('.settings-row');
+
+  const $tlPanel = document.getElementById('timelinePanel');
+  if (tab === 'today') {
+    $tabToday.classList.add('active');
+    $tabHistory.classList.remove('active');
+    $todayPanel.classList.remove('hidden');
+    $tlPanel.classList.remove('hidden');
+    $histPanel.classList.add('hidden');
+    $timerSec.classList.remove('hidden');
+    $btnRow.classList.remove('hidden');
+    $settingsRow.classList.remove('hidden');
+    renderTimeline();
+  } else {
+    $tlPanel.classList.add('hidden');
+    $tabHistory.classList.add('active');
+    $tabToday.classList.remove('active');
+    $todayPanel.classList.add('hidden');
+    $histPanel.classList.remove('hidden');
+    $timerSec.classList.add('hidden');
+    $btnRow.classList.add('hidden');
+    $settingsRow.classList.add('hidden');
+    renderHistory();
+  }
+}
+
+// ── 历史面板 ──
+function renderHistory() {
+  const stored = loadAllData();
+
+  // 收集所有有数据的天
+  let days = Object.keys(stored).filter(k => {
+    const d = stored[k];
+    return d && d.logs && d.logs.length > 0;
+  }).sort().reverse();
+
+  if (days.length === 0) {
+    document.getElementById('overviewCards').innerHTML = '';
+    document.getElementById('timeDistBars').innerHTML = '';
+    document.getElementById('calGrid').innerHTML = '';
+    document.getElementById('calMonthLabels').innerHTML = '';
+    document.getElementById('historyList').innerHTML = '<div class="history-empty">还没有学习记录。<br>点回"今日"，开始第一次吧。</div>';
+    document.getElementById('historyTotal').textContent = '';
+    return;
+  }
+
+  // 算总数据
+  let totalSessions = 0;
+  let totalMinutes = 0;
+  let allDays = {};
+  days.forEach(k => {
+    const d = stored[k];
+    const dm = d.totalMin || d.logs.reduce((s,l) => s + (l.durationMin||0), 0);
+    totalSessions += d.logs.length;
+    totalMinutes += dm;
+    allDays[k] = { logs: d.logs, totalMin: dm };
+  });
+
+  // 总览
+  renderOverview(days.length, totalSessions, totalMinutes);
+
+  // 时间分布
+  renderTimeDist(stored);
+
+  // 日历热力图
+  renderCalHeatmap(allDays);
+
+  // 每日记录列表
+  renderDayList(days, stored);
+}
+
+function renderOverview(totalDays, totalSessions, totalMinutes) {
+  const avgMinPerDay = totalDays > 0 ? Math.round(totalMinutes / totalDays) : 0;
+  const bestDay = findBestDay();
+  document.getElementById('overviewCards').innerHTML = `
+    <div class="overview-card">
+      <span class="big-num">${totalDays}</span>
+      <span class="big-label">学习天数</span>
+    </div>
+    <div class="overview-card">
+      <span class="big-num">${totalMinutes >= 60 ? Math.floor(totalMinutes/60)+'h'+(totalMinutes%60)+'min' : totalMinutes+'min'}</span>
+      <span class="big-label">累计时长</span>
+    </div>
+    <div class="overview-card">
+      <span class="big-num">${avgMinPerDay}min</span>
+      <span class="big-label">日均投入</span>
+    </div>
+    <div class="overview-card">
+      <span class="big-num">${bestDay || '—'}</span>
+      <span class="big-label">最久那天</span>
+    </div>
+  `;
+}
+
+function findBestDay() {
+  const stored = loadAllData();
+  let bestKey = '';
+  let bestMin = 0;
+  Object.keys(stored).forEach(k => {
+    const d = stored[k];
+    if (!d || !d.logs) return;
+    const dm = d.totalMin || d.logs.reduce((s,l) => s + (l.durationMin||0), 0);
+    if (dm > bestMin) { bestMin = dm; bestKey = k; }
+  });
+  if (bestKey) {
+    const parts = bestKey.split('-');
+    return parts[1] + '/' + parts[2];
+  }
+  return '';
+}
+
+// ── 时间分布图：按小时统计学习分钟数 ──
+function renderTimeDist(stored) {
+  const hourBins = new Array(24).fill(0);
+  Object.values(stored).forEach(d => {
+    if (!d || !d.logs) return;
+    d.logs.forEach(l => {
+      const hour = parseInt(l.time.split(':')[0]) || 0;
+      const dur = l.durationMin || 0;
+      hourBins[hour] += dur;
+      // 如果 duration 跨越了小时，粗略分摊
+      if (dur > 30) {
+        const nextHour = (hour + 1) % 24;
+        hourBins[nextHour] += Math.round(dur * 0.3);
+      }
+    });
+  });
+
+  const maxMin = Math.max(...hourBins, 1);
+  let html = '';
+  for (let h = 0; h < 24; h++) {
+    const val = hourBins[h];
+    const pct = Math.round((val / maxMin) * 100);
+    const cls = val === 0 ? '' : (val >= maxMin * 0.7 ? ' peak' : ' has-data');
+    const label = h % 3 === 0 ? h + 'h' : '';
+    html += `<div class="bar-wrap">
+      <div class="bar-fill${cls}" style="height:${Math.max(pct, val > 0 ? 4 : 1)}%"></div>
+      <span class="bar-label">${label}</span>
+    </div>`;
+  }
+  document.getElementById('timeDistBars').innerHTML = html;
+}
+
+// ── 日历热力图：GitHub 风格 ──
+function renderCalHeatmap(allDays) {
+  // 画过去约 35 周（约 8 个月）
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const totalWeeks = 35;
+  const startDate = new Date(today);
+  startDate.setDate(startDate.getDate() - (startDate.getDay() === 0 ? 6 : startDate.getDay() - 1) - (totalWeeks - 1) * 7); // 对齐到周一
+
+  let weeksHtml = '';
+  let monthLabelsHtml = '';
+  let lastMonth = -1;
+
+  for (let w = 0; w < totalWeeks; w++) {
+    let weekHtml = '';
+    for (let d = 0; d < 7; d++) {
+      const date = new Date(startDate);
+      date.setDate(date.getDate() + w * 7 + d);
+      const key = date.toISOString().slice(0,10);
+      const min = allDays[key] ? allDays[key].totalMin : 0;
+
+      let cls = '';
+      if (date > today) { cls = ''; } // 未来日期，空白
+      else if (min === 0) { cls = ''; }
+      else if (min <= 15) { cls = 'l1'; }
+      else if (min <= 45) { cls = 'l2'; }
+      else if (min <= 90) { cls = 'l3'; }
+      else { cls = 'l4'; }
+
+      const title = key + (min > 0 ? ': ' + min + 'min' : '');
+      weekHtml += `<div class="cal-cell ${cls}" title="${title}"></div>`;
+
+      // 检测月份变化，只在每周的第一天（周日）检查
+      if (d === 0) {
+        const m = date.getMonth();
+        if (m !== lastMonth) {
+          lastMonth = m;
+        }
+      }
+    }
+    weeksHtml += `<div class="cal-week">${weekHtml}</div>`;
+  }
+
+  // 生成月份标签
+  let mlHtml = '';
+  for (let w = 0; w < totalWeeks; w++) {
+    const date = new Date(startDate);
+    date.setDate(date.getDate() + w * 7);
+    const m = date.getMonth();
+    const prevDate = new Date(startDate);
+    prevDate.setDate(prevDate.getDate() + (w - 1) * 7);
+    const prevM = w > 0 ? prevDate.getMonth() : -1;
+    if (w === 0 || m !== prevM) {
+      mlHtml += `<span>${date.getFullYear()-2000}.${(m+1)}</span>`;
+    } else {
+      mlHtml += `<span></span>`;
+    }
+  }
+
+  document.getElementById('calMonthLabels').innerHTML = mlHtml;
+  document.getElementById('calGrid').innerHTML = weeksHtml;
+}
+
+// ── 每日记录列表 ──
+function renderDayList(days, stored) {
+  const $list = document.getElementById('historyList');
+  const $total = document.getElementById('historyTotal');
+
+  let totalSessions = 0;
+  let totalMinutes = 0;
+  days.forEach(k => {
+    const d = stored[k];
+    totalSessions += d.logs.length;
+    totalMinutes += d.totalMin || d.logs.reduce((s,l) => s + (l.durationMin||0), 0);
+  });
+  $total.textContent = `· ${days.length} 天 · ${totalSessions} 次记录 · ${totalMinutes >= 60 ? Math.floor(totalMinutes/60)+'h'+(totalMinutes%60)+'min' : totalMinutes+'min'}`;
+
+  let html = '';
+  let lastMonth = '';
+  const weekDayNames = ['日','一','二','三','四','五','六'];
+
+  days.forEach(key => {
+    const d = stored[key];
+    const parts = key.split('-');
+    const date = new Date(parts[0], parts[1]-1, parts[2]);
+    const monthLabel = date.getFullYear() + '年' + (date.getMonth()+1) + '月';
+    const dayLabel = (date.getMonth()+1) + '/' + date.getDate();
+    const weekDay = weekDayNames[date.getDay()];
+    const totalMin = d.totalMin || d.logs.reduce((s,l) => s + (l.durationMin||0), 0);
+    const durStr = totalMin >= 60
+      ? Math.floor(totalMin/60) + 'h ' + (totalMin%60) + 'min'
+      : totalMin + 'min';
+
+    if (monthLabel !== lastMonth) {
+      html += `<div class="month-label">${monthLabel}</div>`;
+      lastMonth = monthLabel;
+    }
+
+    // 颜色分级：<3h 红，3-6h 浅绿，>6h 绿
+    let dayCls = '';
+    if (totalMin < 180) { dayCls = ' day-red'; }
+    else if (totalMin <= 360) { dayCls = ' day-ok'; }
+    else { dayCls = ' day-good'; }
+
+    html += `<div class="day-card${dayCls}" onclick="toggleDayCard(this, '${key}')">
+      <div class="day-header">
+        <span class="day-date">${dayLabel} <span style="font-weight:400;color:var(--sub);font-size:12px;">周${weekDay}</span></span>
+        <span class="day-summary">${d.logs.length} 次记录 · ${durStr}</span>
+      </div>
+      <div class="day-detail" id="detail-${key}"></div>
+    </div>`;
+  });
+
+  $list.innerHTML = html;
+}
+
+function toggleDayCard(card, key) {
+  if (card.classList.contains('open')) {
+    card.classList.remove('open');
+    return;
+  }
+  document.querySelectorAll('.day-card.open').forEach(c => c.classList.remove('open'));
+  card.classList.add('open');
+  const $detail = document.getElementById('detail-' + key);
+  if ($detail && $detail.innerHTML === '') {
+    const stored = loadAllData();
+    const d = stored[key];
+    if (d && d.logs) {
+      $detail.innerHTML = d.logs.map(l =>
+        `<div class="log-entry">
+          <span class="log-time">${l.time}</span>
+          <span class="log-note">${escHtml(l.note)}</span>
+        </div>`
+      ).join('');
+    }
+  }
+}
+
+// ── 数据导出 / 导入 ──
+function exportData() {
+  const stored = loadAllData();
+  const blob = new Blob([JSON.stringify(stored, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'study-buddy-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (typeof data !== 'object') throw new Error('Invalid format');
+      // 合并而不是覆盖：新数据覆盖旧日期的记录
+      const existing = loadAllData();
+      const merged = Object.assign({}, existing, data);
+      localStorage.setItem('studyBuddy', JSON.stringify(merged));
+      alert('导入成功！刷新后生效。');
+      location.reload();
+    } catch(err) {
+      alert('导入失败：文件格式不对。');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ── 页面关闭前保存 ──
+window.addEventListener('beforeunload', () => {
+  if (isRunning) saveToStorage();
+});
+
+// ── 快捷键 ──
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$overlay.classList.contains('hidden')) {
+    dismissPopup(true);
+  }
+  if (e.key === ' ' && e.target === document.body) {
+    e.preventDefault();
+    toggleTimer();
+  }
+  if (e.key === 'Enter' && !$overlay.classList.contains('hidden')) {
+    dismissPopup(false);
+  }
+});
+// ── Service Worker 注册 ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
